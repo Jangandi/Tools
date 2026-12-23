@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102d43"><link rel="manifest" href="manifest.json">
+<title>Waktu Shalat</title>
+<style>
+:root{--navy:#102d43;--blue:#1d526d;--gold:#e6b85c;--bg:#f2f5f7;--ink:#172b3a;--muted:#637585}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}
+header{background:linear-gradient(135deg,var(--navy),var(--blue));color:white;padding:24px 18px 22px;border-radius:0 0 24px 24px}
+header h1{margin:0;font-size:24px}header p{margin:6px 0 0;color:#d7e5ed;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px}
+.tabs{display:flex;gap:8px;margin:2px 0 14px}.tabs button{flex:1;border:1px solid #cad5dc;border-radius:12px;padding:12px;background:white;color:var(--navy);font-weight:700}.tabs button.active{background:var(--navy);color:white;border-color:var(--navy)}
+.card{background:white;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 3px 14px #18384a0c}
+h2{font-size:17px;margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.field label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}.field input,.field select{width:100%;border:1px solid #cbd6dd;border-radius:10px;padding:11px;font:inherit;background:white;color:var(--ink)}
+.field.full{grid-column:1/-1}.coord{display:grid;grid-template-columns:64px 1fr 1fr 1fr;gap:6px}.coord select,.coord input{min-width:0}
+.primary{width:100%;background:var(--gold);color:#192c38;border:0;border-radius:12px;padding:13px;font-weight:800;font-size:15px;margin-top:12px}
+.results{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.time{background:#f1f6f8;border-radius:12px;padding:12px}.time small{color:var(--muted)}.time strong{display:block;font-size:24px;color:var(--navy);font-variant-numeric:tabular-nums;margin-top:3px}.time:first-child{background:#fff5df}
+.note{font-size:12px;color:var(--muted);line-height:1.5}.status{font-size:13px;line-height:1.5;padding:12px;background:#f4f7f9;border-radius:10px}
+details{border-top:1px solid #e6ecef;padding:10px 0}summary{font-weight:650;cursor:pointer}.calc{font-size:12px;display:grid;grid-template-columns:1fr auto;gap:6px;padding:5px 0;border-bottom:1px dashed #e5eaed}.hidden{display:none}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:18px}
+@media(min-width:600px){.results{grid-template-columns:repeat(3,1fr)}}
+</style></head>
+<body>
+<header><h1>Waktu Shalat</h1><p>Perhitungan astronomi berdasarkan lembar Excel yang diberikan</p></header>
+<main>
+<div class="tabs"><button id="simpleTab" class="active" onclick="setMode('simple')">Sederhana</button><button id="fullTab" onclick="setMode('full')">Lengkap</button></div>
+<section class="card">
+<h2>Pengaturan perhitungan</h2>
+<div class="grid">
+<div class="field"><label>Tanggal</label><input id="date" type="date"></div>
+<div class="field"><label>Zona waktu (jam dari UTC)</label><input id="tz" type="number" step=".5" value="7"></div>
+<div class="field full"><label>Lintang (derajat, menit, detik)</label><div class="coord"><select id="latDir"><option>S</option><option>N</option></select><input id="latD" type="number" value="6" placeholder="Derajat"><input id="latM" type="number" value="10" placeholder="Menit"><input id="latS" type="number" value="0" placeholder="Detik"></div></div>
+<div class="field full"><label>Bujur (derajat, menit, detik)</label><div class="coord"><select id="lonDir"><option>E</option><option>W</option></select><input id="lonD" type="number" value="106" placeholder="Derajat"><input id="lonM" type="number" value="49" placeholder="Menit"><input id="lonS" type="number" value="0" placeholder="Detik"></div></div>
+<div class="field"><label>Ketinggian (meter)</label><input id="alt" type="number" value="30" step="1"></div>
+<div class="field"><label>Sudut Subuh (15–20°)</label><input id="fajr" type="number" value="18" min="15" max="20" step=".1"></div>
+<div class="field"><label>Sudut Isya (15–20°)</label><input id="isha" type="number" value="18" min="15" max="20" step=".1"></div>
+</div><button class="primary" onclick="calculate()">Hitung waktu shalat</button>
+<p class="note">Nilai awal koordinat merupakan contoh Jakarta. Silakan sesuaikan dengan lokasi yang dihitung.</p>
+</section>
+<section class="card">
+<h2 id="resultTitle">Hasil waktu shalat · Versi sederhana</h2>
+<div class="results" id="results">
+<div class="time"><small>Subuh</small><strong>--:--:--</strong></div><div class="time"><small>Terbit</small><strong>--:--:--</strong></div><div class="time"><small>Zuhur</small><strong>--:--:--</strong></div><div class="time"><small>Asar</small><strong>--:--:--</strong></div><div class="time"><small>Magrib</small><strong>--:--:--</strong></div><div class="time"><small>Isya</small><strong>--:--:--</strong></div>
+</div><div id="sunState" class="status" style="margin-top:12px">Masukkan parameter lalu tekan Hitung waktu shalat.</div>
+</section>
+<section class="card hidden" id="detailCard"><h2>Detail perhitungan astronomi</h2><div id="details"></div></section>
+<section class="card"><h2>Catatan metode</h2><p class="note">Aplikasi ini mengadaptasi rumus astronomi pada dua lembar Excel: “Waktu Shalat” dan “Waktu Shalat (2)”. Mode sederhana menggunakan rumus ringkas lembar kedua; mode lengkap menampilkan besaran antara dan pendekatan iteratif posisi Matahari sebagaimana struktur lembar pertama. Hasil perlu dibandingkan dengan standar/otoritas jadwal setempat sebelum digunakan sebagai jadwal resmi. Penentuan waktu pada lintang ekstrem yang tidak dapat dihitung secara matematis mengikuti catatan Excel: ketentuan fikih khusus berada di luar cakupan program.</p></section>
+</main><footer>Waktu Shalat · Aplikasi web yang dapat dipasang di Android</footer>
+<script>
+const $=id=>document.getElementById(id);let mode='simple',last=null;
+function setMode(m){mode=m;$('simpleTab').classList.toggle('active',m==='simple');$('fullTab').classList.toggle('active',m==='full');$('detailCard').classList.toggle('hidden',m!=='full');$('resultTitle').textContent='Hasil waktu shalat · Versi '+(m==='simple'?'sederhana':'lengkap');if(last)calculate();}
+function rad(x){return x*Math.PI/180}function deg(x){return x*180/Math.PI}function clamp(x){return Math.max(-1,Math.min(1,x))}
+function dms(d,m,s,dir){let v=Number(d)+Number(m)/60+Number(s)/3600;return (dir==='S'||dir==='W'?-1:1)*v}
+function solar(jd){let T=(jd-2451545)/36525,L=(280.46607+36000.7698*T)*Math.PI/180;let g=2*Math.PI*(jd-2451545)/365.25;
+let dec=.37877+23.264*Math.sin((57.297*g-79.547)*Math.PI/180)+.3812*Math.sin((2*57.297*g-82.682)*Math.PI/180)+.17132*Math.sin((3*57.297*g-59.722)*Math.PI/180);
+let eq=(-1*(1789+237*T)*Math.sin(L)-(7146-62*T)*Math.cos(L)+(9934-14*T)*Math.sin(2*L)-(29+5*T)*Math.cos(2*L)+(74+10*T)*Math.sin(3*L)+(320-4*T)*Math.cos(3*L)-212*Math.sin(4*L))/1000;
+return {dec,eq,T,L,g};}
+function jdAtNoon(y,m,d,tz){let M=m<3?m+12:m,Y=m<3?y-1:y,A=Math.floor(Y/100),B=2+Math.floor(A/4)-A;return 1720994.5+Math.floor(365.25*Y)+Math.floor(30.60001*(M+1))+B+d+.5-tz/24;}
+function fmt(h){if(!Number.isFinite(h))return 'TIDAK ADA';let sec=Math.round((((h%24)+24)%24)*3600)%86400;return [Math.floor(sec/3600),Math.floor(sec%3600/60),sec%60].map(x=>String(x).padStart(2,'0')).join(':')}
+function calcSimple(p){let jd=jdAtNoon(p.y,p.m,p.d,p.tz),s=solar(jd),lat=rad(p.lat),dec=rad(s.dec);
+let noon=12+p.tz-p.lon/15-s.eq/60;
+function ha(alt){let c=(Math.sin(rad(alt))-Math.sin(dec)*Math.sin(lat))/(Math.cos(dec)*Math.cos(lat));return Math.abs(c)>1?null:deg(Math.acos(clamp(c)));}
+let hRise=ha(-.8333-.0347*Math.sqrt(Math.max(0,p.alt))),hF=ha(-p.fajr),hI=ha(-p.isha);
+let cosAs=(Math.sin(Math.atan(1/(1+Math.tan(Math.abs(lat-dec)))))-Math.sin(dec)*Math.sin(lat))/(Math.cos(dec)*Math.cos(lat));
+let hAs=Math.abs(cosAs)>1?null:deg(Math.acos(clamp(cosAs)));
+return {times:[hF==null?null:noon-hF/15,hRise==null?null:noon-hRise/15,noon,hAs==null?null:noon+hAs/15,hRise==null?null:noon+hRise/15,hI==null?null:noon+hI/15],jd,s,noon,hRise,hF,hI,hAs,dec: s.dec};}
+function calcFull(p){
+ let jd=jdAtNoon(p.y,p.m,p.d,p.tz),s0=solar(jd),lat=rad(p.lat),dec0=rad(s0.dec),noon=12+p.tz-p.lon/15-s0.eq/60;
+ function event(alt,sign){let c=(Math.sin(rad(alt))-Math.sin(dec0)*Math.sin(lat))/(Math.cos(dec0)*Math.cos(lat));if(Math.abs(c)>1)return null;let h=deg(Math.acos(clamp(c)));let guess=noon+sign*h/15;let sj=jd+(guess-12)/24;let ss=solar(sj);let dd=rad(ss.dec);let cc=(Math.sin(rad(alt))-Math.sin(dd)*Math.sin(lat))/(Math.cos(dd)*Math.cos(lat));if(Math.abs(cc)>1)return null;let hh=deg(Math.acos(clamp(cc)));return 12+p.tz-p.lon/15-ss.eq/60+sign*hh/15;}
+ let sunrise=event(-.8333-.0347*Math.sqrt(Math.max(0,p.alt)),-1),sunset=event(-.8333-.0347*Math.sqrt(Math.max(0,p.alt)),1);
+ let fajr=event(-p.fajr,-1),isha=event(-p.isha,1);
+ // Asar: altitude from shadow factor 1, corrected with refraction approximation from spreadsheet
+ let jdAs=jd+(noon+1)/24,sa=solar(jdAs),da=rad(sa.dec);
+ let altApp=deg(Math.atan(1/(1+Math.tan(Math.abs(lat-da)))));
+ let corr=1/(60*Math.tan(rad(altApp+7.31/(altApp+4.4))));
+ let altTrue=altApp-corr;
+ let cAs=(Math.sin(rad(altTrue))-Math.sin(da)*Math.sin(lat))/(Math.cos(da)*Math.cos(lat));
+ let asar=null;if(Math.abs(cAs)<=1){let h=deg(Math.acos(clamp(cAs)));let guess=noon+h/15;let sj=jd+(guess-12)/24,ss=solar(sj),dd=rad(ss.dec);let aa=rad(altTrue);let cc=(Math.sin(aa)-Math.sin(dd)*Math.sin(lat))/(Math.cos(dd)*Math.cos(lat));if(Math.abs(cc)<=1)asar=12+p.tz-p.lon/15-ss.eq/60+deg(Math.acos(clamp(cc)))/15;}
+ let zuhur=12+p.tz-p.lon/15-solar(jd+(noon-12)/24).eq/60;
+ return {times:[fajr,sunrise,zuhur,asar,sunset,isha],jd,s:s0,noon,dec:s0.dec,altApp,altTrue,asar};
+}
+function calculate(){
+ let dt=$('date').value;if(!dt){alert('Pilih tanggal terlebih dahulu.');return;}let [y,m,d]=dt.split('-').map(Number);
+ let p={y,m,d,tz:Number($('tz').value),lat:dms($('latD').value,$('latM').value,$('latS').value,$('latDir').value),lon:dms($('lonD').value,$('lonM').value,$('lonS').value,$('lonDir').value),alt:Number($('alt').value),fajr:Number($('fajr').value),isha:Number($('isha').value)};
+ if(![p.tz,p.lat,p.lon,p.alt,p.fajr,p.isha].every(Number.isFinite)||p.fajr<15||p.fajr>20||p.isha<15||p.isha>20){alert('Periksa input. Sudut Subuh dan Isya harus 15–20 derajat.');return;}
+ last=p;let r=mode==='simple'?calcSimple(p):calcFull(p);let names=['Subuh','Terbit','Zuhur','Asar','Magrib','Isya'];
+ $('results').innerHTML=r.times.map((t,i)=>`<div class="time"><small>${names[i]}</small><strong>${t==null?'TIDAK ADA':fmt(t)}</strong></div>`).join('');
+ let state='Matahari terbit dan terbenam.';if(r.hRise===null)state='Matahari tidak memiliki waktu terbit/terbenam matematis pada parameter ini.';else if(r.hF===null||r.hI===null)state='Matahari terbit dan terbenam, tetapi salah satu sudut senja tidak tercapai secara matematis.';
+ $('sunState').textContent=state+` Deklinasi Matahari sekitar ${r.dec.toFixed(4)}°; koordinat ${p.lat.toFixed(5)}°, ${p.lon.toFixed(5)}°; zona UTC${p.tz>=0?'+':''}${p.tz}.`;
+ if(mode==='full'){$('details').innerHTML=[['Julian Day lokal',r.jd.toFixed(6)],['Deklinasi Matahari',r.dec.toFixed(6)+'°'],['Equation of Time',r.s.eq.toFixed(4)+' menit'],['Perkiraan Zuhur',r.noon.toFixed(6)],['Altitude Asar tampak',r.altApp?.toFixed(5)+'°'],['Altitude Asar sejati',r.altTrue?.toFixed(5)+'°'],['Hour angle Asar',r.asar==null?'TIDAK ADA':'dihitung dengan iterasi posisi Matahari']].map(x=>`<div class="calc"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('');}
+}
+(function init(){let now=new Date();$('date').value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;try{let s=JSON.parse(localStorage.getItem('ws-settings'));if(s)Object.keys(s).forEach(k=>{if($(k))$(k).value=s[k]})}catch(e){}document.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{let o={};['tz','latDir','latD','latM','latS','lonDir','lonD','lonM','lonS','alt','fajr','isha'].forEach(k=>o[k]=$(k).value);localStorage.setItem('ws-settings',JSON.stringify(o))}));calculate();})();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));
+</script></body></html>
